@@ -1,0 +1,46 @@
+zouchang-ktv (走唱) — Third-Party Licenses & Notices
+======================================================
+
+zouchang-ktv is free, open-source software licensed under the GNU General Public License v3.0 (GPL-3.0).
+See LICENSE / LICENSE.txt for the full GPL-3.0 text.
+
+This distribution bundles or links the following third-party components:
+
+1. Noto Sans TC (Regular, Bold, Black)
+   - Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+   - License: SIL Open Font License, Version 1.1 (SIL OFL 1.1)
+   - Full license text: licenses/NotoSansTC-OFL.txt (also bundled inside the application JAR at /fonts/OFL.txt)
+
+2. NewPipeExtractor (https://github.com/TeamNewPipe/NewPipeExtractor)
+   - License: GNU General Public License v3.0 (GPL-3.0)
+
+3. libmpv (native/win64/libmpv-2.dll) & FFmpeg (optional)
+   - Prebuilt binaries fetched from shinchiro/mpv-winbuild-cmake (https://github.com/shinchiro/mpv-winbuild-cmake)
+   - License: GPL-2.0+ / LGPL-2.1+ (depending on build configuration; distributed under GPL-compatible terms with zouchang-ktv)
+
+4. Khronos Vulkan Loader (native/win64/vulkan-1.dll, via Silk.NET.Vulkan.Loader.Native)
+   - License: Apache License 2.0
+
+5. Kotlin Standard Library & kotlinx.coroutines
+   - License: Apache License 2.0
+
+6. SQLite JDBC Driver (org.xerial:sqlite-jdbc)
+   - License: Apache License 2.0
+
+7. OkHttp (com.squareup.okhttp3:okhttp)
+   - License: Apache License 2.0
+
+8. NanoHTTPD & NanoHTTPD WebSocket (org.nanohttpd)
+   - License: BSD-3-Clause
+
+9. ZXing Core (com.google.zxing:core)
+   - License: Apache License 2.0
+
+10. Java Native Access (net.java.dev.jna:jna, jna-platform)
+    - License: Apache License 2.0 / LGPL-2.1+ (dual-licensed)
+
+11. TinyPinyin (com.github.promeg:tinypinyin) & OpenCC4J (com.github.houbb:opencc4j)
+    - License: Apache License 2.0
+
+12. JSON in Java (org.json:json)
+    - License: The JSON License

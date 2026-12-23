@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b14">
+  <title>走唱 手機點歌</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <!-- 精簡頂部狀態列：保留最多曲目視野，高頻播控移至底部拇指熱區 -->
+  <header class="topbar">
+    <div class="topbar-row topbar-brand">
+      <div class="brand-wrap">
+        <span class="brand-mark" aria-hidden="true">♫</span>
+        <div class="brand-text">
+          <strong class="brand-title"><span class="brand-zou">走</span><span class="brand-chang">唱</span></strong>
+          <small id="connection" class="conn-warn">正在連線…</small>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="shareQrBtn" type="button" class="pill-btn share-pill" aria-label="分享點歌 QR Code">QR 分享</button>
+        <button id="requesterToggleBtn" type="button" class="pill-btn requester-pill" aria-expanded="false" aria-controls="requesterDrawer">
+          <span aria-hidden="true">👤</span>
+          <span id="requesterPillLabel">未署名</span>
+        </button>
+        <button id="reconnect" type="button" class="icon-btn" aria-label="重新連線">↻</button>
+      </div>
+    </div>
+
+    <!-- 折疊式稱呼設定列：平時不佔用各分頁高度，需要時一鍵展開 -->
+    <div id="requesterDrawer" class="requester-drawer hidden">
+      <div class="search-input-wrap requester-input-wrap">
+        <input id="requesterName" type="text" maxlength="24" placeholder="輸入點歌稱呼（留空則不署名）" autocomplete="nickname" enterkeyhint="done">
+        <button id="clearRequester" type="button" class="clear-btn hidden" aria-label="清除稱呼">✕</button>
+      </div>
+      <button id="doneRequester" type="button" class="primary requester-done-btn">完成</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="offlineBanner" class="panel banner hidden">
+      <div class="banner-text">目前無法連線到 走唱 主機，請確認手機與主機在同一個區域網路。</div>
+      <button id="retryConnect" type="button" class="primary">重試連線</button>
+    </section>
+
+    <section id="pinPanel" class="panel hidden">
+      <h2>輸入包廂 PIN</h2>
+      <p class="muted pin-hint">請輸入電視畫面上設定的 4 位數密碼（輸入第 4 碼後自動連線）</p>
+      <div class="pinrow">
+        <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 位數字" autocomplete="one-time-code">
+        <button id="login" type="button" class="primary">連線</button>
+      </div>
+      <p id="pinError" class="error"></p>
+    </section>
+
+    <!-- 搜尋點歌分頁（支援本機曲庫／YouTube 雙來源切換） -->
+    <section id="view-search" class="tab-view">
+      <div class="panel">
+        <div class="sectionhead">
+          <h2>搜尋點歌</h2>
+          <button id="toggleFilters" type="button" class="ghost-btn" aria-expanded="false">篩選 ▾</button>
+        </div>
+
+        <div id="searchSourceTabs" class="seg-tabs two-col search-source-tabs" role="tablist" aria-label="點歌來源切換">
+          <button type="button" data-search-source="local" class="active" role="tab" aria-selected="true">📁 本機曲庫</button>
+          <button type="button" data-search-source="youtube" role="tab" aria-selected="false">▶ YouTube</button>
+        </div>
+
+        <div id="localSearchBox">
+          <div class="search-input-wrap">
+            <input id="search" type="search" placeholder="歌名、歌手、曲號、拼音或注音首字母" enterkeyhint="search">
+            <button id="clearSearch" type="button" class="clear-btn hidden" aria-label="清除搜尋">✕</button>
+          </div>
+
+          <div id="quickChips" class="chip-row" aria-label="快速語種與對唱篩選"></div>
+
+          <!-- 即使篩選區收合，仍清楚顯示目前生效中的條件並可單點 ✕ 取消 -->
+          <div id="activeFilterBar" class="active-filter-bar hidden" aria-label="已啟用篩選條件"></div>
+
+          <div id="filtersBox" class="filters-sheet hidden">
+            <div class="filter-group">
+              <div class="filter-group-label">歌手類型</div>
+              <div id="singerTypeChips" class="chip-wrap">
+                <button type="button" class="chip active" data-filter-type="">全部</button>
+                <button type="button" class="chip" data-filter-type="男歌手">男歌手</button>
+                <button type="button" class="chip" data-filter-type="女歌手">女歌手</button>
+                <button type="button" class="chip" data-filter-type="團體">團體</button>
+                <button type="button" class="chip" data-filter-type="合唱">合唱／對唱</button>
+              </div>
+            </div>
+
+            <div class="filter-group">
+              <div class="filter-group-label">歌名字數</div>
+              <div id="wordCountChips" class="chip-wrap">
+                <button type="button" class="chip active" data-filter-words="">全部</button>
+              </div>
+            </div>
+
+            <div class="filter-group">
+              <div class="filter-group-head">
+                <span class="filter-group-label">指定歌星</span>
+                <button id="jumpToArtistsBtn" type="button" class="link-btn">前往歌手頁瀏覽 ›</button>
+              </div>
+              <select id="artist" aria-label="歌星篩選"><option value="">全部歌星</option></select>
+            </div>
+
+            <div class="filter-footer">
+              <label class="duet-toggle"><input id="duetOnly" type="checkbox"> 僅顯示對唱／合唱</label>
+              <button id="resetFilters" type="button" class="ghost-btn">全部重設</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="ytSearchBox" class="hidden">
+          <div class="yt-search-row">
+            <div class="search-input-wrap yt-input-wrap">
+              <input id="ytSearch" type="search" placeholder="輸入歌名、歌手，或貼上 YouTube 連結…" enterkeyhint="search">
+              <button id="clearYtSearch" type="button" class="clear-btn hidden" aria-label="清除 YouTube 搜尋">✕</button>
+            </div>
+            <button id="ytSearchBtn" type="button" class="primary yt-search-btn">搜尋</button>
+          </div>
+          <div id="ytSuffixChips" class="chip-row" aria-label="KTV 快捷搜尋後綴">
+            <button type="button" class="chip" data-yt-suffix="KTV">+ KTV</button>
+            <button type="button" class="chip" data-yt-suffix="伴奏">+ 伴奏</button>
+            <button type="button" class="chip" data-yt-suffix="動態歌詞">+ 動態歌詞</button>
+            <button type="button" class="chip" data-yt-suffix="純音樂">+ 純音樂</button>
+          </div>
+          <div class="yt-hint">點歌加入待播後，以 libmpv 最高 1080p 播放；預設啟用「立體聲消人聲」，可隨時切原唱／升降調。</div>
+        </div>
+      </div>
+
+      <div id="localResultsPanel" class="panel">
+        <div id="searchLoading" class="loading hidden">載入歌曲中…</div>
+        <div id="results" class="songlist"></div>
+        <button id="more" type="button" class="wide hidden">載入更多歌曲</button>
+      </div>
+
+      <div id="ytResultsPanel" class="panel hidden">
+        <div id="ytLoading" class="loading hidden">搜尋 YouTube 中…</div>
+        <div id="ytResults" class="songlist">
+          <div class="empty">輸入歌名或貼上 YouTube 連結後點擊「搜尋」即可線上點歌。</div>
+        </div>
+        <button id="ytMore" type="button" class="wide hidden">載入更多 YouTube 結果</button>
+      </div>
+    </section>
+
+    <!-- 歌手瀏覽分頁 -->
+    <section id="view-artists" class="tab-view hidden">
+      <div id="artistsListPane" class="panel">
+        <div class="sectionhead">
+          <h2>歌手點歌</h2>
+          <span id="artistsMeta" class="badge">載入中</span>
+        </div>
+
+        <div class="search-input-wrap">
+          <input id="artistSearch" type="search" placeholder="搜尋歌手姓名…" enterkeyhint="search">
+          <button id="clearArtistSearch" type="button" class="clear-btn hidden" aria-label="清除歌手搜尋">✕</button>
+        </div>
+
+        <div id="artistTypeTabs" class="seg-tabs artist-type-tabs">
+          <button type="button" data-artist-type="" class="active">全部</button>
+          <button type="button" data-artist-type="男歌手">男歌手</button>
+          <button type="button" data-artist-type="女歌手">女歌手</button>
+          <button type="button" data-artist-type="團體">團體</button>
+          <button type="button" data-artist-type="合唱">合唱</button>
+        </div>
+
+        <div id="artistsLoading" class="loading hidden">載入歌手列表中…</div>
+        <div id="artistsList" class="artist-grid"></div>
+        <button id="loadMoreArtists" type="button" class="wide hidden">載入更多歌手</button>
+      </div>
+
+      <div id="artistSongsPane" class="panel hidden">
+        <div class="artist-detail-head">
+          <button id="backToArtists" type="button" class="ghost-btn">← 返回歌手</button>
+          <h2 id="selectedArtistTitle" class="artist-detail-name"></h2>
+        </div>
+
+        <div class="search-input-wrap">
+          <input id="artistSongSearch" type="search" placeholder="在此歌手中搜尋歌名…" enterkeyhint="search">
+          <button id="clearArtistSongSearch" type="button" class="clear-btn hidden" aria-label="清除歌曲搜尋">✕</button>
+        </div>
+
+        <div id="artistSongsLoading" class="loading hidden">載入歌曲中…</div>
+        <div id="artistSongsResults" class="songlist"></div>
+        <button id="moreArtistSongs" type="button" class="wide hidden">載入更多歌曲</button>
+      </div>
+    </section>
+
+    <!-- 排行 / 新歌 / 已唱分頁 -->
+    <section id="view-charts" class="tab-view hidden">
+      <div class="panel">
+        <div class="sectionhead">
+          <h2>排行榜與紀錄</h2>
+        </div>
+        <div id="chartsTabs" class="seg-tabs three-col">
+          <button type="button" data-chart="popular" class="active">熱門排行</button>
+          <button type="button" data-chart="recent">最新加入</button>
+          <button type="button" data-chart="history">已唱紀錄</button>
+        </div>
+        <div id="chartsLoading" class="loading hidden">載入中…</div>
+        <div id="chartsResults" class="songlist"></div>
+        <button id="moreCharts" type="button" class="wide hidden">載入更多</button>
+      </div>
+    </section>
+
+    <!-- 收藏分頁 -->
+    <section id="view-favorites" class="tab-view hidden">
+      <div class="panel">
+        <div class="sectionhead">
+          <h2>我的收藏</h2>
+          <div class="queue-head-actions">
+            <button id="manageFavListsBtn" type="button" class="ghost-btn">⚙ 管理項目</button>
+            <button id="refreshFavorites" type="button" class="ghost-btn">重新整理</button>
+          </div>
+        </div>
+        <div id="favListChips" class="chip-row fav-list-chips" aria-label="個人收藏項目"></div>
+        <div id="favListContextBar" class="fav-context-bar hidden"></div>
+        <div id="favoritesLoading" class="loading hidden">載入收藏中…</div>
+        <div id="favoritesResults" class="songlist"></div>
+        <button id="moreFavorites" type="button" class="wide hidden">載入更多收藏</button>
+      </div>
+    </section>
+
+    <!-- 待播清單分頁 -->
+    <section id="view-queue" class="tab-view hidden">
+      <div class="panel">
+        <div class="sectionhead">
+          <h2>已點待播清單</h2>
+          <div class="queue-head-actions">
+            <span id="queueCount" class="badge">0 首</span>
+            <button id="clearQueueBtn" type="button" class="ghost-btn danger-text hidden">清空待播</button>
+          </div>
+        </div>
+        <div id="queueLoading" class="loading hidden">載入待播清單中…</div>
+        <div id="queue" class="songlist"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 單手拇指熱區迷你播控列：固定於底部導覽正上方，1 鍵直達原/伴唱、播放與切歌 -->
+  <section class="mini-stage-dock" aria-label="目前播放與單手快控">
+    <div class="dock-progress-track" aria-hidden="true">
+      <div id="dockProgressFill" class="dock-progress-fill"></div>
+    </div>
+    <div class="dock-inner">
+      <button id="nowBarInfo" type="button" class="nowbar-main" aria-label="展開完整舞台遙控">
+        <span id="nowPulse" class="pulse-dot idle" aria-hidden="true"></span>
+        <span class="nowbar-text">
+          <span class="nowbar-title-row">
+            <span id="topNowTitle" class="nowbar-title">待機中</span>
+            <span id="dockModBadges" class="dock-mod-badges hidden"></span>
+          </span>
+          <span id="topNowMeta" class="nowbar-meta">點選上方歌曲加入待播</span>
+        </span>
+      </button>
+      <div class="nowbar-controls">
+        <button id="dockVocalBtn" type="button" class="mini-ctrl vocal-ctrl mode-acc" aria-label="切換原唱與伴唱">🎤 伴唱</button>
+        <button id="topToggleBtn" type="button" data-command="toggle" class="primary mini-ctrl" aria-label="播放或暫停">▶</button>
+        <button type="button" data-command="next" class="mini-ctrl" aria-label="切歌">⏭</button>
+        <button id="openRemoteBtn" type="button" class="mini-ctrl remote-trigger" aria-label="展開完整調音與遙控">
+          🎛<span id="remoteModifiedDot" class="mod-dot hidden" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 舞台完整遙控抽屜 -->
+  <div id="remoteSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="remoteSheetTitle">
+    <div id="remoteSheetPanel" class="sheet-panel now">
+      <div class="sheet-sticky-head">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sectionhead sheet-head-row">
+          <div class="sheet-title-wrap">
+            <div class="eyebrow">正在播放 · 舞台遙控</div>
+            <div id="remoteSheetTitle" class="nowtitle">待機中</div>
+          </div>
+          <button id="closeRemoteBtn" type="button" class="sheet-close-btn" aria-label="返回手機首頁">✕ 返回首頁</button>
+        </div>
+      </div>
+      <div id="nowMeta" class="muted">請搜尋並點選歌曲加入待播</div>
+      <div id="remoteNextSong" class="remote-next-line">下一首：無</div>
+
+      <!-- 狀態總覽列：非預設值高亮提示，點擊標籤可直接切換或歸零 -->
+      <div class="status-strip-head">
+        <span>目前設定狀態（點擊可快速切換／歸零）</span>
+        <button id="resetAllRemoteBtn" type="button" class="rm-chip-btn rm-inline-btn reset-all-btn hidden">↺ 還原預設</button>
+      </div>
+      <div class="status">
+        <button id="modeDisplay" type="button" class="status-pill st-ok">● 伴唱</button>
+        <button id="keyDisplay" type="button" class="status-pill st-default">原調</button>
+        <button id="playModeDisplay" type="button" class="status-pill st-default">順序播放</button>
+        <button id="channelDisplay" type="button" class="status-pill st-default">正常聲道</button>
+        <button id="volumeDisplay" type="button" class="status-pill st-default">音量 100%</button>
+      </div>
+
+      <div class="seekrow">
+        <span id="posTime" class="mono">00:00</span>
+        <input id="seekBar" type="range" min="0" max="1000" value="0" disabled aria-label="播放進度">
+        <span id="durTime" class="mono">00:00</span>
+      </div>
+
+      <div class="rm-transport-main">
+        <button id="remoteToggleBtn" type="button" data-command="toggle" class="rm-btn-lg primary">▶ 繼續播放</button>
+        <button type="button" data-command="replay" class="rm-btn-lg">↺ 重唱</button>
+        <button type="button" data-command="next" class="rm-btn-lg">⏭ 切歌</button>
+      </div>
+
+      <!-- 明確雙態分段開關：原唱／伴唱 & 播放模式 -->
+      <div class="rm-section">
+        <div class="rm-section-head">
+          <span>人聲模式（原唱／伴唱）</span>
+          <strong id="vocalStateBadge" class="state-tag st-ok">● 伴唱中</strong>
+        </div>
+        <div class="rm-seg-two">
+          <button id="vocalAccBtn" type="button" data-vocal-set="0" class="rm-seg-btn active">🎤 伴唱</button>
+          <button id="vocalOrigBtn" type="button" data-vocal-set="1" class="rm-seg-btn">🎙 原唱</button>
+        </div>
+
+        <div class="rm-section-head" style="margin-top:10px;">
+          <span>播完行為</span>
+          <strong id="playModeStateBadge" class="state-tag st-default">順序播放</strong>
+        </div>
+        <div class="rm-seg-two">
+          <button id="modeSeqBtn" type="button" data-playmode-set="0" class="rm-seg-btn active">➡ 順序播放</button>
+          <button id="modeLoopBtn" type="button" data-playmode-set="1" class="rm-seg-btn">🔁 單曲循環</button>
+        </div>
+      </div>
+
+      <!-- 升降調控制 + 13 格視覺化音階條 -->
+      <div class="rm-section">
+        <div class="rm-section-head">
+          <span>升降調控制（即時 DSP 變調）</span>
+          <div class="rm-head-right">
+            <strong id="keyPitchLabel" class="state-tag st-default">原調 (0)</strong>
+            <button id="keyResetInlineBtn" type="button" data-command="key" data-value="0" class="rm-chip-btn rm-inline-btn hidden">↺ 回原調</button>
+          </div>
+        </div>
+        <div id="pitchMeter" class="pitch-meter" aria-hidden="true"></div>
+        <div class="rm-stepper">
+          <button type="button" data-command="keyDown" class="rm-step-btn">♭ －1</button>
+          <span class="rm-step-hint">範圍 -6 ～ +6 半音</span>
+          <button type="button" data-command="keyUp" class="rm-step-btn">♯ ＋1</button>
+        </div>
+        <div class="rm-preset-row">
+          <button type="button" data-command="key" data-value="-3" data-key-preset="-3" class="rm-chip-btn">男調 -3</button>
+          <button type="button" data-command="key" data-value="0" data-key-preset="0" class="rm-chip-btn active">✓ 原調 0</button>
+          <button type="button" data-command="key" data-value="3" data-key-preset="3" class="rm-chip-btn">女調 +3</button>
+        </div>
+        <div id="remoteKeyMemRow" class="rm-key-memory-row hidden">
+          <span id="remoteKeyMemLabel" class="rm-key-mem-label">尚未記憶此歌調性</span>
+          <div class="rm-key-mem-actions">
+            <button id="remoteKeySaveBtn" type="button" class="rm-chip-btn rm-mem-save-btn">記住此歌調性</button>
+            <button id="remoteKeyClearBtn" type="button" class="rm-chip-btn rm-mem-clear-btn hidden">清除記憶</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 音量與聲道控制 -->
+      <div class="rm-section">
+        <div class="rm-section-head">
+          <span>APP 伴唱音量</span>
+          <div class="rm-head-right">
+            <strong id="volStateBadge" class="state-tag st-default">100%</strong>
+            <button id="muteToggleBtn" type="button" class="rm-chip-btn rm-inline-btn">🔇 靜音</button>
+          </div>
+        </div>
+        <div class="vol-group">
+          <div class="volrow">
+            <button type="button" data-command="volumeDown" aria-label="降低音量">−</button>
+            <input id="volume" type="range" min="0" max="100" value="100" aria-label="APP 音量">
+            <button type="button" data-command="volumeUp" aria-label="提高音量">＋</button>
+          </div>
+        </div>
+        <div id="sysVolGroup" class="vol-group hidden">
+          <div class="vol-label">主機系統音量 <span id="sysVolValue" class="muted">0/0</span></div>
+          <div class="controls two-col">
+            <button id="sysVolDown" type="button">系統音量 −</button>
+            <button id="sysVolUp" type="button">系統音量 ＋</button>
+          </div>
+        </div>
+        <div class="rm-channel-block">
+          <div class="rm-section-head" style="margin-top:12px;">
+            <span>歌曲聲道類型（即時生效並記住此歌）</span>
+            <strong id="channelStateBadge" class="state-tag st-default">左伴右原</strong>
+          </div>
+          <div class="rm-preset-row">
+            <button type="button" data-song-channel="0" data-song-ch-key="LEFT_VOCAL_RIGHT_ORIGINAL" class="rm-chip-btn active">✓ 左伴右原</button>
+            <button type="button" data-song-channel="1" data-song-ch-key="LEFT_ORIGINAL_RIGHT_VOCAL" class="rm-chip-btn">左原右伴</button>
+            <button type="button" data-song-channel="2" data-song-ch-key="STEREO_VOCAL_CANCEL" class="rm-chip-btn">🎧 立體聲</button>
+          </div>
+          <div id="channelTypeHint" class="rm-channel-hint">選「立體聲」時，切伴唱自動消人聲、切原唱播正常立體聲</div>
+        </div>
+      </div>
+
+      <div class="rm-section">
+        <div class="rm-section-head" style="margin-bottom:0;">
+          <span>電視遙控方向鍵（無實體遙控器可用）</span>
+          <button id="toggleDpadBtn" type="button" class="rm-chip-btn rm-inline-btn">展開方向鍵</button>
+        </div>
+        <div id="remoteDpadBox" class="rm-dpad-box hidden">
+          <button type="button" data-dpad="back" class="rm-dpad-btn">↩ 返回</button>
+          <button type="button" data-dpad="up" class="rm-dpad-btn">▲</button>
+          <button type="button" data-dpad="home" class="rm-dpad-btn">🏠 首頁</button>
+          <button type="button" data-dpad="left" class="rm-dpad-btn">◀</button>
+          <button type="button" data-dpad="ok" class="rm-dpad-btn ok">OK</button>
+          <button type="button" data-dpad="right" class="rm-dpad-btn">▶</button>
+          <span aria-hidden="true"></span>
+          <button type="button" data-dpad="down" class="rm-dpad-btn">▼</button>
+          <span aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <button id="remoteDoneBottomBtn" type="button" class="sheet-bottom-close-btn">✕ 返回手機點歌首頁</button>
+    </div>
+  </div>
+
+  <!-- 待播歌曲預先升降調抽屜 -->
+  <div id="queueKeySheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="queueKeyTitle">
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sectionhead">
+        <div class="sheet-title-wrap">
+          <div class="eyebrow">待播升降調</div>
+          <div id="queueKeyTitle" class="nowtitle">設定升降調</div>
+        </div>
+        <button id="closeQueueKeyBtn" type="button" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div class="rm-section">
+        <div class="rm-section-head">
+          <span>預先設定此首播放調性</span>
+          <strong id="queueKeyCurrentTag" class="state-tag st-default">原調 (0)</strong>
+        </div>
+        <div class="rm-stepper">
+          <button id="queueKeyDownBtn" type="button" class="rm-step-btn">♭ －1</button>
+          <span class="rm-step-hint">範圍 -6 ～ +6 半音</span>
+          <button id="queueKeyUpBtn" type="button" class="rm-step-btn">♯ ＋1</button>
+        </div>
+        <div class="rm-preset-row">
+          <button type="button" data-qk-preset="3" class="rm-chip-btn">女調 +3</button>
+          <button type="button" data-qk-preset="0" class="rm-chip-btn">原調 0</button>
+          <button type="button" data-qk-preset="-3" class="rm-chip-btn">男調 -3</button>
+        </div>
+        <div class="rm-key-memory-row">
+          <span id="queueKeyMemLabel" class="rm-key-mem-label">尚未記憶此歌調性</span>
+          <div class="rm-key-mem-actions">
+            <button id="queueKeySaveBtn" type="button" class="rm-chip-btn rm-mem-save-btn">記住此歌調性</button>
+            <button id="queueKeyClearBtn" type="button" class="rm-chip-btn rm-mem-clear-btn hidden">清除記憶</button>
+          </div>
+        </div>
+      </div>
+      <button id="queueKeyDoneBtn" type="button" class="sheet-bottom-close-btn">完成</button>
+    </div>
+  </div>
+
+  <!-- 收藏至個人項目抽屜 -->
+  <div id="favPickerSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="favPickerTitle">
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sectionhead">
+        <div class="sheet-title-wrap">
+          <div class="eyebrow">收藏至個人項目</div>
+          <div id="favPickerTitle" class="nowtitle">選擇歌曲</div>
+        </div>
+        <button id="closeFavPickerBtn" type="button" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div class="muted fav-sheet-hint">可同時勾選多個個人項目，同一首歌可收進不同人的最愛</div>
+      <div id="favPickerList" class="fav-picker-list"></div>
+      <div class="fav-inline-create">
+        <input id="favPickerNewName" type="text" maxlength="16" placeholder="現場新增個人項目（如：妹妹）" enterkeyhint="done">
+        <button id="favPickerAddListBtn" type="button" class="ghost-btn">＋ 新增</button>
+      </div>
+      <div class="fav-sheet-footer">
+        <button id="cancelFavPickerBtn" type="button">取消</button>
+        <button id="saveFavPickerBtn" type="button" class="primary">儲存收藏</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理個人收藏項目抽屜 -->
+  <div id="favManageSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="favManageTitle">
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sectionhead">
+        <div class="sheet-title-wrap">
+          <div class="eyebrow">我的最愛 · 分類管理</div>
+          <div id="favManageTitle" class="nowtitle">管理個人項目</div>
+        </div>
+        <button id="closeFavManageBtn" type="button" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div class="fav-inline-create">
+        <input id="favManageNewName" type="text" maxlength="16" placeholder="輸入個人項目名稱（如：姐姐、妹妹）" enterkeyhint="done">
+        <button id="favManageAddBtn" type="button" class="primary">＋ 新增</button>
+      </div>
+      <div id="favPresetChips" class="chip-row fav-preset-chips" aria-label="快速新增常見稱呼"></div>
+      <div id="favManageList" class="fav-manage-list"></div>
+      <div class="muted fav-sheet-hint">※ 刪除個人項目時，會連同該項目底下的所有收藏紀錄一併清除（不影響歌曲檔案）。</div>
+    </div>
+  </div>
+
+  <!-- 分享點歌 QR Code 抽屜 -->
+  <div id="qrShareSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qrShareTitle">
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sectionhead">
+        <div class="sheet-title-wrap">
+          <div class="eyebrow">邀請親友一起點歌</div>
+          <div id="qrShareTitle" class="nowtitle">分享手機點歌 QR Code</div>
+        </div>
+        <button id="closeQrShareBtn" type="button" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div class="muted qr-share-hint">請讓同一個 Wi-Fi／區域網路內的手機掃描下方 QR Code，即可直接點歌與遙控。</div>
+      <div class="qr-share-box">
+        <img id="shareQrImg" class="qr-share-img hidden" alt="走唱 點歌 QR Code">
+        <div id="shareQrLoading" class="muted">正在產生 QR Code…</div>
+      </div>
+      <div class="qr-share-url-row">
+        <code id="shareQrUrl" class="qr-share-url">讀取中…</code>
+        <button id="copyShareUrlBtn" type="button" class="primary qr-copy-btn">複製網址</button>
+      </div>
+      <div id="shareQrPinHint" class="muted qr-share-pin-hint hidden">※ 已啟用包廂 PIN 驗證，親友掃描後請輸入包廂 4 位數 PIN 密碼。</div>
+    </div>
+  </div>
+
+  <!-- 手機底部固定導覽列 -->
+  <nav class="bottom-nav" aria-label="主要導覽">
+    <button type="button" data-tab="search" class="nav-btn active">
+      <span class="nav-ico" aria-hidden="true">🔍</span>
+      <span class="nav-lbl">搜尋</span>
+    </button>
+    <button type="button" data-tab="artists" class="nav-btn">
+      <span class="nav-ico" aria-hidden="true">🎤</span>
+      <span class="nav-lbl">歌手</span>
+    </button>
+    <button type="button" data-tab="charts" class="nav-btn">
+      <span class="nav-ico" aria-hidden="true">🔥</span>
+      <span class="nav-lbl">排行</span>
+    </button>
+    <button type="button" data-tab="favorites" class="nav-btn">
+      <span class="nav-ico" aria-hidden="true">★</span>
+      <span class="nav-lbl">收藏</span>
+    </button>
+    <button type="button" data-tab="queue" class="nav-btn">
+      <span class="nav-ico" aria-hidden="true">📋</span>
+      <span class="nav-lbl">已點 <span id="navQueueBadge" class="nav-badge">0</span></span>
+    </button>
+  </nav>
+
+  <!-- 支援操作按鈕（例如刪歌 4.5 秒內一鍵復原）的 Toast -->
+  <div id="toast" role="status" class="toast" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

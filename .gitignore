@@ -1,0 +1,10 @@
+.gradle/
+.gradle-user/
+.idea/
+.kotlin/
+build/
+dist/
+/data/
+native/win64/*.7z
+native/win64/*.dll
+*.log
